@@ -1,0 +1,154 @@
+package com.raman.creations.watchandearn;
+
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+
+public class MainActivity extends AppCompatActivity {
+
+    // विज्ञापन और 10% हिस्सेदारी के वेरिएबल्स
+    private InterstitialAd mInterstitialAd;
+    private double totalAppEarnings = 0.0; // ऐप की कुल कमाई 
+    private double userSharePoints = 0.0;  // यूजर का 10% हिस्सा
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // ========================================================
+        // 1. ऐप का पूरा स्क्रीन डिजाइन (Single File Dynamic Layout)
+        // ========================================================
+        LinearLayout mainLayout = new LinearLayout(this);
+        mainLayout.setOrientation(LinearLayout.VERTICAL);
+        mainLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        mainLayout.setBackgroundColor(android.graphics.Color.parseColor("#050510")); // Dark Theme
+        mainLayout.setPadding(40, 60, 40, 40);
+
+        // ऐप का नाम (Title Text)
+        TextView titleText = new TextView(this);
+        titleText.setText("Watch & Earn");
+        titleText.setTextSize(28);
+        titleText.setTextColor(android.graphics.Color.parseColor("#00F0FF")); // Neon Blue
+        titleText.setGravity(Gravity.CENTER);
+        mainLayout.addView(titleText);
+
+        // यूजर का बैलेंस दिखाने वाला टेक्स्ट (10% Earnings View)
+        TextView pointsText = new TextView(this);
+        pointsText.setText("Your 10% Share: ₹0.00");
+        pointsText.setTextSize(22);
+        pointsText.setTextColor(android.graphics.Color.WHITE);
+        pointsText.setPadding(0, 100, 0, 60);
+        pointsText.setGravity(Gravity.CENTER);
+        mainLayout.addView(pointsText);
+
+        // विज्ञापन देखने वाला बटन (Watch Ad Button)
+        Button watchAdButton = new Button(this);
+        watchAdButton.setText("WATCH AD & EARN");
+        watchAdButton.setBackgroundColor(android.graphics.Color.parseColor("#00FF66")); // Green Button
+        watchAdButton.setTextColor(android.graphics.Color.BLACK);
+        watchAdButton.setTextSize(18);
+        mainLayout.addView(watchAdButton);
+
+        // रिडीम कोड लेने वाला बटन (Redeem Button)
+        Button redeemButton = new Button(this);
+        redeemButton.setText("GET REDEEM CODE");
+        redeemButton.setTextSize(16);
+        redeemButton.setPadding(0, 40, 0, 0);
+        mainLayout.addView(redeemButton);
+
+        // एडमोब बैनर विज्ञापन सेटअप
+        AdView mAdView = new AdView(this);
+        mAdView.setAdSize(AdSize.BANNER);
+        
+        // 🛠️ ध्यान से सुनो भाई: यहाँ नीचे अपनी असली BANNER ID डालना
+        mAdView.setAdUnitId("ca-app-pub-3940256099942544/6300978111"); 
+        
+        LinearLayout.LayoutParams adParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        adParams.topMargin = 120;
+        mainLayout.addView(mAdView, adParams);
+
+        // लेआउट को स्क्रीन पर सेट करना
+        setContentView(mainLayout);
+
+        // ========================================================
+        // 2. गूगल एडमोब और बटन का असली लॉजिक (AdMob Backend)
+        // ========================================================
+        MobileAds.initialize(this, initializationStatus -> {});
+
+        // बैनर ऐड लोड करना
+        AdRequest adRequest = new AdRequest.Builder().build();
+        mAdView.loadAd(adRequest);
+
+        // फुल स्क्रीन इंटरsticial ऐड लोड करना
+        loadFullOverlayAd();
+
+        // विज्ञापन बटन दबाने पर क्या होगा
+        watchAdButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (mInterstitialAd != null) {
+                    mInterstitialAd.show(MainActivity.this);
+                    
+                    // मान लो एक विज्ञापन से ऐप को ₹2 की कमाई हुई
+                    totalAppEarnings += 2.0; 
+                    
+                    // 10% हिस्सेदारी का लाइव गणित (₹2 का 10% यानी ₹0.20 यूजर को मिलेंगे)
+                    userSharePoints = totalAppEarnings * 0.10; 
+                    
+                    // स्क्रीन पर तुरंत बैलेंस बढ़ाओ
+                    pointsText.setText("Your 10% Share: ₹" + String.format("%.2f", userSharePoints));
+                    
+                    loadFullOverlayAd(); // अगला विज्ञापन लोड करें
+                } else {
+                    Toast.makeText(MainActivity.this, "Ad is loading, please try again!", Toast.LENGTH_SHORT).show();
+                    loadFullOverlayAd();
+                }
+            }
+        });
+
+        // रिडीम बटन दबाने पर क्या होगा
+        redeemButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (userSharePoints >= 10.0) { // जब यूजर ₹10 कमा ले
+                    Toast.makeText(MainActivity.this, "Redeem Code Request Sent Successfully!", Toast.LENGTH_LONG).show();
+                    totalAppEarnings = 0.0; // बैलेंस वापस जीरो
+                    userSharePoints = 0.0;
+                    pointsText.setText("Your 10% Share: ₹0.00");
+                } else {
+                    Toast.makeText(MainActivity.this, "You need at least ₹10 to get a Redeem Code!", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    // फुल स्क्रीन विज्ञापन लोड करने का फंक्शन
+    private void loadFullOverlayAd() {
+        AdRequest adRequest = new AdRequest.Builder().build();
+        
+        // 🛠️ ध्यान से सुनो भाई: यहाँ नीचे अपनी असली INTERSTITIAL ID डालना
+        InterstitialAd.load(this, "ca-app-pub-3940256099942544/1033173712", adRequest,
+            new InterstitialAdLoadCallback() {
+                @Override
+                public void onAdLoaded(InterstitialAd interstitialAd) {
+                    mInterstitialAd = interstitialAd;
+                }
+                @Override
+                public void onAdFailedToLoad(com.google.android.gms.ads.LoadAdError loadAdError) {
+                    mInterstitialAd = null;
+                }
+            });
+    }
+}
